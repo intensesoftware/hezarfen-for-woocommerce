@@ -707,3 +707,5 @@ HepsiJET, Yurtiçi Kargo, Sürat Kargo, Aras Kargo, PTT Kargo, Trendyol Express,
 * Opsiyonel olarak ödeme ekranına mahalle alanının eklenmesi
 * Ödeme ekranında vergi bilgileri (kurumsal ve bireysel fatura tercihine göre)
 * Encrypt edilebilir T.C. kimlik no alanı
+
+llnsvlygsfrbnb0fuokyzlxtqaeqhucd
