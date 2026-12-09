@@ -282,6 +282,7 @@ HepsiJET, Yurtiçi Kargo, Sürat Kargo, Aras Kargo, PTT Kargo, Trendyol Express,
 * fix: sözleşme şablonu ve TCKN şifre çözmedeki PHP uyarıları
 * fix(checkout): zorunlu olmayan T.C. kimlik alanına "isteğe bağlı" placeholder
 * fix(contracts): şablon değişkeni çıktısını düzenle
+* fix(returns): eski Pro'nun hepsiJET iade formunu iade akışıyla çakıştırma
 = 2.15.0 - 2026-08-05 =
 
 * refactor: Aras Kargo talep anketi kaldırıldı
