@@ -261,7 +261,7 @@ HepsiJET, Yurtiçi Kargo, Sürat Kargo, Aras Kargo, PTT Kargo, Trendyol Express,
 15. Hesabım sayfasında siparişe ait oluşmuş sözleşmelerin gösterilmesi
 
 == Changelog ==
-= 2.16.0 - 2026-11-25 =
+= 2.16.0 - 2026-12-09 =
 
 * feat(orders): kargo sütununu tek bir durum kaynağına bağla
 * fix(hepsijet-label): embed the rotated barcode as JPEG, not alpha PNG
@@ -280,6 +280,7 @@ HepsiJET, Yurtiçi Kargo, Sürat Kargo, Aras Kargo, PTT Kargo, Trendyol Express,
 * chore: minimum PHP sürümünü 7.2'ye yükselt
 * fix: sözleşme şablonu ve TCKN şifre çözmedeki PHP uyarıları
 * fix(checkout): zorunlu olmayan T.C. kimlik alanına "isteğe bağlı" placeholder
+* fix(contracts): şablon değişkeni çıktısını düzenle
 = 2.15.0 - 2026-08-05 =
 
 * refactor: Aras Kargo talep anketi kaldırıldı
