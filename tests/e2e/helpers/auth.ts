@@ -29,20 +29,42 @@ export async function loginAsAdmin( page: Page ): Promise< void > {
 	// pins focus to the right element, and Promise.all on submit avoids
 	// the race where waitForURL is registered after the redirect already
 	// fired.
-	await page.goto( '/wp-login.php', { waitUntil: 'domcontentloaded' } );
-	const userInput = page.locator( '#user_login' );
-	const passInput = page.locator( '#user_pass' );
-	await userInput.waitFor( { state: 'visible' } );
-	await passInput.waitFor( { state: 'visible' } );
+	//
+	// Even so the race still lost now and then on CI, leaving the test
+	// waiting 30s for a redirect a rejected login never makes. So the
+	// filled values are checked before submitting, and a login that does
+	// not leave wp-login.php gets one fresh attempt.
+	for ( let attempt = 1; ; attempt++ ) {
+		await page.goto( '/wp-login.php', { waitUntil: 'domcontentloaded' } );
+		const userInput = page.locator( '#user_login' );
+		const passInput = page.locator( '#user_pass' );
+		await userInput.waitFor( { state: 'visible' } );
+		await passInput.waitFor( { state: 'visible' } );
 
-	await userInput.click();
-	await userInput.fill( E2E_ADMIN.username );
-	await passInput.click();
-	await passInput.fill( E2E_ADMIN.password );
+		await userInput.click();
+		await userInput.fill( E2E_ADMIN.username );
+		await passInput.click();
+		await passInput.fill( E2E_ADMIN.password );
+		await expect( userInput ).toHaveValue( E2E_ADMIN.username );
+		await expect( passInput ).toHaveValue( E2E_ADMIN.password );
 
-	await Promise.all( [
-		page.waitForURL( /wp-admin/, { timeout: 30_000 } ),
-		page.locator( '#wp-submit' ).click(),
-	] );
-	await expect( page.locator( '#wpadminbar' ) ).toBeVisible();
+		try {
+			// `commit` rather than `load`: the redirect is the signal, and a
+			// cold wp-admin page can take long enough to finish loading that
+			// waiting for it ate the whole timeout.
+			await Promise.all( [
+				page.waitForURL( /wp-admin/, {
+					timeout: 20_000,
+					waitUntil: 'commit',
+				} ),
+				page.locator( '#wp-submit' ).click(),
+			] );
+			break;
+		} catch ( error ) {
+			if ( attempt >= 2 ) throw error;
+		}
+	}
+	await expect( page.locator( '#wpadminbar' ) ).toBeVisible( {
+		timeout: 30_000,
+	} );
 }
