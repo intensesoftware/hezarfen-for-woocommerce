@@ -324,7 +324,7 @@ class Post_Order_Processor {
 			?>
 			<h3><?php echo esc_html( $contract->contract_name ); ?></h3>
 			<div style="height:300px;overflow:scroll;margin-bottom:15px;border:1px solid #dddddd;padding:15px">
-				<?php echo wp_kses_post( $contract->contract_content ); ?>
+				<?php echo Template_Processor::kses( $contract->contract_content ); ?>
 			</div>
 			<?php
 		}
