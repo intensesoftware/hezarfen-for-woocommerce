@@ -157,6 +157,7 @@ class Returns_Module {
 		new Emails\Return_Emails();
 		new Shipping\Carrier_Sync( $this );
 		new Core\Return_Order_Sync();
+		new Compat\Legacy_Pro_Hepsijet_Return();
 
 		if ( is_admin() ) {
 			new Admin\Returns_Admin( $this );
@@ -236,6 +237,7 @@ class Returns_Module {
 			'frontend/class-return-address-ajax.php',
 			'frontend/class-return-form-handler.php',
 			'frontend/class-my-account-returns.php',
+			'compat/class-legacy-pro-hepsijet-return.php',
 			// The e-mail classes extend WC_Email, which WooCommerce only
 			// loads once the mailer boots, so they are required inside the
 			// `woocommerce_email_classes` filter instead of here.

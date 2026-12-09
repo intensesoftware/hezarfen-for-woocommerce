@@ -271,6 +271,7 @@ HepsiJET, Yurtiçi Kargo, Sürat Kargo, Aras Kargo, PTT Kargo, Trendyol Express,
 * fix(returns): süreç ortada çökünce kilitli kalan kargo randevusu yeniden alınabilir yapıldı
 * fix(returns): adres formu hataları artık native alert yerine satır içi gösteriliyor; mobilde iade toplamına etiket eklendi
 * fix(returns): onay e-postasındaki yanıltıcı "aşağıda" ifadeleri hesap bağlantısına yönlendirilecek şekilde düzeltildi
+* fix(returns): iade yönetimi açıkken Hezarfen Pro 1.17 ve öncesinin eski hepsiJET iade formu gizlenir (önceden açılmış iade kargoları görünmeye devam eder), Pro'yu güncelleme uyarısı gösterilir
 * fix(hepsijet): toplu barkod PDF'inde tek bir bozuk barkod artık tüm baskıyı iptal etmiyor
 * ci(e2e): drop EOL PHP 7.4/8.0 from Playwright matrix
 * feat(returns): iade talepleri oluşturulduğu anda otomatik onaylanır; yönetici onayı seçeneği Hezarfen Pro'da
