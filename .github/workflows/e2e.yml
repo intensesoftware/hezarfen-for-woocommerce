@@ -43,8 +43,9 @@ jobs:
             echo 'php-versions=["8.2"]' >> "$GITHUB_OUTPUT"
           fi
 
-  playwright:
+  e2e-shard:
     needs: matrix
+    name: e2e (PHP ${{ matrix.php-version }}, shard ${{ matrix.shard }}/3)
     # Pinned to 22.04 because Playwright 1.43's `--with-deps` installer
     # asks for the pre-time_t-transition package name `libasound2`,
     # which Ubuntu 24.04 (noble) replaced with `libasound2t64`.
@@ -55,6 +56,11 @@ jobs:
       fail-fast: false
       matrix:
         php-version: ${{ fromJSON(needs.matrix.outputs.php-versions) }}
+        # The suite runs on a single worker against one shared WordPress,
+        # so it is split across jobs instead: each shard gets its own
+        # wp-env. Unsharded it had grown past the 30 minute timeout.
+        # Keep the `/3` in the run step in sync with this list.
+        shard: [1, 2, 3]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -148,7 +154,7 @@ jobs:
           HEZARFEN_E2E_USE_WP_ENV: '1'
           HEZARFEN_E2E_BASE_URL: http://localhost:8888
           HEZARFEN_E2E_MAILPIT_API: http://localhost:8025
-        run: npx playwright test --config=tests/e2e/playwright.config.ts
+        run: npx playwright test --config=tests/e2e/playwright.config.ts --shard=${{ matrix.shard }}/3
 
       - name: Stop wp-env
         if: always()
@@ -162,7 +168,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-php${{ matrix.php-version }}
+          name: playwright-report-php${{ matrix.php-version }}-shard${{ matrix.shard }}
           path: tests/e2e/playwright-report
           retention-days: 14
 
@@ -170,6 +176,23 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-test-results-php${{ matrix.php-version }}
+          name: playwright-test-results-php${{ matrix.php-version }}-shard${{ matrix.shard }}
           path: tests/e2e/test-results
           retention-days: 14
+
+  playwright:
+    # Branch protection on master requires a check named
+    # `playwright (8.2)`, which the job above no longer produces now that
+    # it is sharded. This rolls the shards up under that name.
+    needs: [matrix, e2e-shard]
+    if: always()
+    name: playwright (${{ matrix.php-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php-version: ${{ fromJSON(needs.matrix.outputs.php-versions) }}
+    steps:
+      - name: All shards passed
+        run: |
+          echo "e2e-shard result: ${{ needs.e2e-shard.result }}"
+          test "${{ needs.e2e-shard.result }}" = "success"
