@@ -272,7 +272,10 @@ test.describe( 'Hezarfen iade — WooCommerce iade kaydı', () => {
 		);
 
 		expect( first ).toBe( '' );
-		expect( second ).toBe( 'hezarfen_returns_status_conflict' );
+		// complete() re-reads the row under the per-request lock, so the
+		// second submit sees the request already closed and refunded rather
+		// than losing the status race.
+		expect( second ).toBe( 'hezarfen_returns_already_refunded' );
 
 		const state = getRefundState( request.orderId, request.id );
 

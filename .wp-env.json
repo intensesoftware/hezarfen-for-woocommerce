@@ -11,9 +11,11 @@
 	"config": {
 		"WP_DEBUG": true,
 		"WP_DEBUG_LOG": true,
-		"WP_DEBUG_DISPLAY": false
+		"WP_DEBUG_DISPLAY": false,
+		"WP_MEMORY_LIMIT": "512M",
+		"WP_MAX_MEMORY_LIMIT": "512M"
 	},
 	"mappings": {
-		"wp-content/mu-plugins/hezarfen-e2e-mailpit.php": "./tests/e2e/fixtures/mailpit-mu-plugin.php"
+		"wp-content/mu-plugins": "./tests/e2e/mu-plugins"
 	}
 }

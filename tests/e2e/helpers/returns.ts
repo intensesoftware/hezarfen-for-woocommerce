@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { deleteMuPlugin, writeMuPlugin } from './mu-plugin';
-import { wp } from './wp-cli';
+import { wp, wpEvalWithData } from './wp-cli';
 
 /**
  * Helpers for the Hezarfen returns module.
@@ -79,18 +79,20 @@ export function enableReturns(): void {
 	// and would otherwise drop a live session mid-test.
 	ensureReturnsCustomer();
 
-	for ( const [ key, value ] of Object.entries( RETURNS_OPTIONS ) ) {
-		setOption( key, value );
-	}
-	setEligibleStatuses( [ 'wc-completed' ] );
-
-	wp( [
-		'eval',
+	// One wp-cli process for all of it rather than one per option: this runs
+	// in nearly every returns spec's beforeAll, and again whenever a failure
+	// restarts the worker.
+	wpEvalWithData(
 		`
+			foreach ( $data as $key => $value ) {
+				update_option( $key, $value );
+			}
+			update_option( 'hezarfen_returns_eligible_order_statuses', array( 'wc-completed' ) );
 			\\Hezarfen\\Inc\\Returns\\Core\\Returns_Schema::install();
 			delete_option( 'hezarfen_returns_endpoints_version' );
 		`,
-	] );
+		RETURNS_OPTIONS
+	);
 
 	// Endpoints are added on `init`, which already ran for the eval above,
 	// so the rules have to be rebuilt in a fresh request.
