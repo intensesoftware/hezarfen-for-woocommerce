@@ -284,6 +284,7 @@ HepsiJET, Yurtiçi Kargo, Sürat Kargo, Aras Kargo, PTT Kargo, Trendyol Express,
 * fix(contracts): şablon değişkeni çıktısını düzenle
 * fix(returns): eski Pro'nun hepsiJET iade formunu iade akışıyla çakıştırma
 * fix: PHP 7.2'de parse error veren çağrı sonu virgülleri
+* chore: WordPress 7.2 ve WooCommerce 11.3 uyumluluğu
 = 2.15.0 - 2026-08-05 =
 
 * refactor: Aras Kargo talep anketi kaldırıldı
