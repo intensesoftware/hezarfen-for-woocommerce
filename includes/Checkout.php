@@ -140,7 +140,7 @@ class Checkout {
 			array(
 				$this,
 				'make_visible_address2_label',
-			),
+			)
 		);
 	}
 
