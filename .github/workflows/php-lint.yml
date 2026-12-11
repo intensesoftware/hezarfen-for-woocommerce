@@ -1,0 +1,30 @@
+name: PHP syntax (min sürüm)
+
+# Eklenti başlığındaki "Requires PHP" ile aynı sürümde php -l çalıştırır.
+# Yeni PHP sözdizimi (çağrı sonunda virgül, arrow fn, typed property...)
+# minimum sürümde parse error = tüm sitede fatal demek.
+on:
+  pull_request:
+  push:
+    branches: [develop, master]
+
+jobs:
+  lint:
+    name: php -l (PHP 7.2)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.2'
+          coverage: none
+          tools: none
+      - name: Lint
+        run: |
+          git ls-files -z '*.php' | xargs -0 -n1 -P4 php -l -d display_errors=1 > lint.log 2>&1 || {
+            grep -v '^No syntax errors' lint.log
+            exit 1
+          }
+          echo "$(git ls-files '*.php' | wc -l) dosya temiz"

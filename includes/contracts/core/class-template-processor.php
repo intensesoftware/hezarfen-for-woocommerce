@@ -139,18 +139,22 @@ class Template_Processor {
 		$shipping_total = $order->get_shipping_total();
 		$total_without_shipping = $order->get_total() - $shipping_total;
 		
-		$replacements = array(
-			// Order Variables
-			'{{siparis_no}}' => $order->get_order_number(),
-			'{{siparis_tarihi}}' => $order->get_date_created()->date_i18n( 'd/m/Y' ),
-			'{{siparis_saati}}' => $order->get_date_created()->date_i18n( 'H:i:s' ),
+		// Values that are already HTML (prices, items table)
+		$html_replacements = array(
 			'{{toplam_tutar}}' => wc_price( $order->get_total() ),
 			'{{ara_toplam}}' => wc_price( $order->get_subtotal() ),
 			'{{toplam_vergi_tutar}}' => wc_price( $order->get_total_tax() ),
 			'{{kargo_ucreti}}' => wc_price( $shipping_total ),
 			'{{urunler}}' => self::get_order_items_summary( $order ),
-			'{{odeme_yontemi}}' => $order->get_payment_method_title(),
 			'{{indirim_toplami}}' => wc_price( $order->get_total_discount() ),
+		);
+
+		$replacements = array(
+			// Order Variables
+			'{{siparis_no}}' => $order->get_order_number(),
+			'{{siparis_tarihi}}' => $order->get_date_created()->date_i18n( 'd/m/Y' ),
+			'{{siparis_saati}}' => $order->get_date_created()->date_i18n( 'H:i:s' ),
+			'{{odeme_yontemi}}' => $order->get_payment_method_title(),
 			
 			// New format - Billing Address Variables
 			'{{fatura_adi}}' => $order->get_billing_first_name(),
@@ -172,10 +176,14 @@ class Template_Processor {
 			'{{teslimat_adres_1}}' => $order->get_shipping_address_1() ?: $order->get_billing_address_1(),
 			'{{teslimat_adres_2}}' => $order->get_shipping_address_2() ?: $order->get_billing_address_2(),
 			'{{teslimat_ilce}}' => $order->get_shipping_city(),
-			'{{teslimat_sehir}}' => WC()->countries->states[ $order->get_shipping_country() ][ $order->get_shipping_state() ?: $order->get_billing_state() ],
+			'{{teslimat_sehir}}' => $order->get_shipping_state()
+				? self::get_state_name( $order->get_shipping_country(), $order->get_shipping_state() )
+				: self::get_state_name( $order->get_billing_country(), $order->get_billing_state() ),
 			'{{teslimat_posta_kodu}}' => $order->get_shipping_postcode() ?: $order->get_billing_postcode(),
 			'{{teslimat_ulke}}' => WC()->countries->countries[ $order->get_shipping_country() ?: $order->get_billing_country() ] ?? ($order->get_shipping_country() ?: $order->get_billing_country()),
 		);
+
+		$replacements = array_merge( self::escape_values( $replacements ), $html_replacements );
 
 		return str_replace( array_keys( $replacements ), array_values( $replacements ), $content );
 	}
@@ -199,7 +207,7 @@ class Template_Processor {
 		
 		foreach ( $order->get_items() as $item ) {
 			$product = $item->get_product();
-			$product_name = $item->get_name();
+			$product_name = esc_html( $item->get_name() );
 			
 			// Get item meta data (variations, add-ons, custom fields)
 			$item_meta = self::get_formatted_item_meta( $item );
@@ -269,7 +277,7 @@ class Template_Processor {
 			'{{toplam_vergi_tutar}}' => wc_price( $cart_tax ),
 			'{{kargo_ucreti}}' => wc_price( $shipping_total ),
 			'{{urunler}}' => $items_summary,
-			'{{odeme_yontemi}}' => ! empty( $payment_method_title ) ? $payment_method_title : __( 'Will be determined at payment', 'hezarfen-for-woocommerce' ),
+			'{{odeme_yontemi}}' => esc_html( ! empty( $payment_method_title ) ? $payment_method_title : __( 'Will be determined at payment', 'hezarfen-for-woocommerce' ) ),
 			'{{indirim_toplami}}' => wc_price( $discount_total ),
 		);
 
@@ -295,7 +303,7 @@ class Template_Processor {
 		
 		foreach ( $cart->get_cart() as $cart_item_key => $cart_item ) {
 			$product = $cart_item['data'];
-			$product_name = $product->get_name();
+			$product_name = esc_html( $product->get_name() );
 			
 			// Get item meta data (variations, add-ons, custom fields)
 			$item_meta = self::get_formatted_cart_item_meta( $cart_item );
@@ -340,8 +348,8 @@ class Template_Processor {
 			}
 		}
 
-		$billing_state = WC()->countries->states[ $form_data['billing_country'] ][ $form_data['billing_state'] ] ?? $form_data['billing_state'];
-		$shipping_state = WC()->countries->states[ $form_data['shipping_country'] ][ $form_data['shipping_state'] ] ?? $form_data['shipping_state'];
+		$billing_state = self::get_form_state_name( $form_data, 'billing' );
+		$shipping_state = self::get_form_state_name( $form_data, 'shipping' );
 		
 		$replacements = array(
 			// Form data variables (from checkout form)
@@ -390,6 +398,8 @@ class Template_Processor {
 			) );
 		}
 		
+		$replacements = self::escape_values( $replacements );
+
 		return str_replace( array_keys( $replacements ), array_values( $replacements ), $content );
 	}
 
@@ -510,6 +520,42 @@ class Template_Processor {
 	}
 
 	/**
+	 * Formdaki il kodunu il adına çevirir.
+	 *
+	 * Ödeme formu her istekte ülke/il alanlarını göndermeyebilir (ülke
+	 * alanı gizli, il alanı henüz doldurulmamış vb.); eksik alan boş il
+	 * olarak ele alınır.
+	 *
+	 * @param array  $form_data Form data from checkout.
+	 * @param string $type      'billing' ya da 'shipping'.
+	 * @return string
+	 */
+	private static function get_form_state_name( $form_data, $type ) {
+		$country = isset( $form_data[ $type . '_country' ] ) ? sanitize_text_field( $form_data[ $type . '_country' ] ) : '';
+		$state   = isset( $form_data[ $type . '_state' ] ) ? sanitize_text_field( $form_data[ $type . '_state' ] ) : '';
+
+		return self::get_state_name( $country, $state );
+	}
+
+	/**
+	 * İl kodunu il adına çevirir; ülkenin il listesi yoksa ya da kod
+	 * listede değilse kodun kendisini döndürür.
+	 *
+	 * @param string $country Ülke kodu.
+	 * @param string $state   İl kodu.
+	 * @return string
+	 */
+	private static function get_state_name( $country, $state ) {
+		if ( '' === (string) $state ) {
+			return '';
+		}
+
+		$states = '' !== (string) $country ? WC()->countries->get_states( $country ) : array();
+
+		return is_array( $states ) && isset( $states[ $state ] ) ? $states[ $state ] : (string) $state;
+	}
+
+	/**
 	 * Process Hezarfen invoice field support
 	 *
 	 * @param string $content Form content.
@@ -556,7 +602,54 @@ class Template_Processor {
 			'{{hezarfen_bireysel_tc}}' => $tc_number_display,
 		);
 
+		$hezarfen_replacements = self::escape_values( $hezarfen_replacements );
+
 		// Replace Hezarfen field placeholders with actual values
 		return str_replace( array_keys( $hezarfen_replacements ), array_values( $hezarfen_replacements ), $content );
+	}
+
+	/**
+	 * Escape plain-text replacement values before they are merged into the template.
+	 *
+	 * @param array $replacements Placeholder => value map.
+	 * @return array
+	 */
+	private static function escape_values( $replacements ) {
+		return array_map(
+			function ( $value ) {
+				return esc_html( (string) $value );
+			},
+			$replacements
+		);
+	}
+
+	/**
+	 * Allowed HTML for rendering contract content.
+	 *
+	 * Based on the post allow-list, without id and data-* attributes so the
+	 * content can't collide with element hooks on the screens it is shown on.
+	 *
+	 * @return array
+	 */
+	public static function get_allowed_html() {
+		$allowed = wp_kses_allowed_html( 'post' );
+
+		foreach ( $allowed as $tag => $attributes ) {
+			if ( is_array( $attributes ) ) {
+				unset( $allowed[ $tag ]['id'], $allowed[ $tag ]['data-*'] );
+			}
+		}
+
+		return $allowed;
+	}
+
+	/**
+	 * Sanitize contract content for output.
+	 *
+	 * @param string $content Contract content.
+	 * @return string
+	 */
+	public static function kses( $content ) {
+		return wp_kses( (string) $content, self::get_allowed_html() );
 	}
 }

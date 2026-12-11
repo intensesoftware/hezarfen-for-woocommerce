@@ -7,6 +7,9 @@ export default defineConfig({
 	fullyParallel: false,
 	workers: 1,
 	retries: 0,
+	// On CI a broken build should end red quickly rather than grind on
+	// until the job's timeout cancels it and hides which tests failed.
+	maxFailures: process.env.CI ? 10 : 0,
 	timeout: 90_000,
 	expect: { timeout: 15_000 },
 	reporter: [

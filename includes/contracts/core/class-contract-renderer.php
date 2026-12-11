@@ -147,7 +147,7 @@ class Contract_Renderer {
 			
 			<?php foreach ( $contract_contents as $item ) : ?>
 				<div class="sozlesme-container contract-<?php echo esc_attr( $item['contract']['type'] ); ?>" data-contract-id="<?php echo esc_attr( $item['contract']['id'] ); ?>">
-					<?php echo wp_kses_post( $item['content'] ); ?>
+					<?php echo Template_Processor::kses( $item['content'] ); ?>
 				</div>
 			<?php endforeach; ?>
 		</div>
@@ -172,7 +172,7 @@ class Contract_Renderer {
 						<button type="button" class="hezarfen-modal-close">&times;</button>
 					</div>
 					<div class="hezarfen-modal-content">
-						<?php echo wp_kses_post( $item['content'] ); ?>
+						<?php echo Template_Processor::kses( $item['content'] ); ?>
 					</div>
 					<div class="hezarfen-modal-footer">
 						<button type="button" class="hezarfen-modal-close button"><?php esc_html_e( 'Close', 'hezarfen-for-woocommerce' ); ?></button>
@@ -449,7 +449,7 @@ class Contract_Renderer {
 				
 				<?php foreach ( $contract_data as $contract_id => $content ) : ?>
 					<div class="sozlesme-container contract-<?php echo esc_attr( $contract_id ); ?>" data-contract-id="<?php echo esc_attr( $contract_id ); ?>">
-						<?php echo wp_kses_post( $content ); ?>
+						<?php echo Template_Processor::kses( $content ); ?>
 					</div>
 				<?php endforeach; ?>
 			</div>

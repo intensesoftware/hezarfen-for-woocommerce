@@ -20,17 +20,29 @@ export function writeMuPlugin( slug: string, php: string ): void {
 	// escaping. We base64 the payload, decode it server-side, then
 	// `file_put_contents` to the resolved mu-plugins directory.
 	const encoded = Buffer.from( php, 'utf8' ).toString( 'base64' );
-	wp( [
+	const out = wp( [
 		'eval',
 		`
 			if ( ! file_exists( WPMU_PLUGIN_DIR ) ) {
 				mkdir( WPMU_PLUGIN_DIR, 0755, true );
 			}
 			$path = WPMU_PLUGIN_DIR . '/${ slug }.php';
-			file_put_contents( $path, base64_decode( '${ encoded }' ) );
-			echo $path;
+			echo false === @file_put_contents( $path, base64_decode( '${ encoded }' ) )
+				? 'FAILED ' . $path
+				: $path;
 		`,
 	] );
+	// A fixture that silently fails to land leaves the spec running against
+	// the wrong behaviour and failing somewhere far from the cause — that is
+	// how an unwritable mu-plugins dir on CI once surfaced as a dozen
+	// unrelated assertion failures. Fail here instead.
+	if ( ! out.trim() || out.includes( 'FAILED ' ) ) {
+		throw new Error(
+			`writeMuPlugin: could not write ${ slug }.php — ${
+				out.trim() || 'no output'
+			}`
+		);
+	}
 }
 
 export function deleteMuPlugin( slug: string ): void {

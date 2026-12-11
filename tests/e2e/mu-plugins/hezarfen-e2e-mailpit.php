@@ -2,8 +2,7 @@
 /**
  * E2E-only: route wp_mail through Mailpit when running under wp-env in CI.
  *
- * Mounted into the wp-env container as a must-use plugin via the
- * `mappings` block in `.wp-env.json`. The CI workflow connects a
+ * Lives in the directory `.wp-env.json` maps onto wp-content/mu-plugins. The CI workflow connects a
  * `axllent/mailpit` container to wp-env's docker network and then
  * defines `HEZARFEN_E2E_MAILPIT_HOST` via `wp config set`. This file
  * checks for that constant and short-circuits otherwise — so on a

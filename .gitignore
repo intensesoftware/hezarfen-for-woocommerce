@@ -7,6 +7,9 @@ node_modules
 # Playwright e2e
 tests/e2e/test-results
 tests/e2e/playwright-report
+# Fixture mu-plugins the specs write at runtime (see helpers/mu-plugin.ts)
+tests/e2e/mu-plugins/*
+!tests/e2e/mu-plugins/hezarfen-e2e-mailpit.php
 
 # wp-env local/CI override (e.g. matrix-driven phpVersion)
 .wp-env.override.json

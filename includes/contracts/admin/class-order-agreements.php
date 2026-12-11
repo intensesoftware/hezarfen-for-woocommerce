@@ -201,7 +201,7 @@ class Order_Agreements {
 										<?php endif; ?>
 									</div>
 									<div class="agreement-content" style="max-height: 400px; overflow-y: auto; padding: 15px; background: #fff; border: 1px solid #ddd; border-radius: 4px;">
-										<?php echo wp_kses_post( $agreement->contract_content ); ?>
+										<?php echo \Hezarfen\Inc\Contracts\Core\Template_Processor::kses( $agreement->contract_content ); ?>
 									</div>
 								</div>
 							<?php endforeach; ?>

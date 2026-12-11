@@ -53,7 +53,7 @@ test.describe( 'Hezarfen kargo takip HPOS compatibility (admin)', () => {
 		await loginAsAdmin( page );
 	} );
 
-	test( 'HPOS sipariş listesinde 2+ kargolu sipariş "Shipment in pieces" gösteriyor', async ( {
+	test( 'HPOS sipariş listesinde 2+ kargolu sipariş "Multiple shipments" gösteriyor', async ( {
 		page,
 	} ) => {
 		await page.goto( '/wp-admin/admin.php?page=wc-orders' );
@@ -64,15 +64,15 @@ test.describe( 'Hezarfen kargo takip HPOS compatibility (admin)', () => {
 
 		const cell = row.locator( 'td.column-hezarfen_mst_shipment_info' );
 		// Falls into the count > 1 branch — no courier logo, plain text.
-		// Turkish translation in the bundled .mo flips the word order
-		// to "Parçalı gönderi"; accept both readings so a future re-tr
-		// pass doesn't flip the assertion.
+		// The label is "Multiple shipments" since the shipment column UX
+		// pass; it has no Turkish translation yet, so accept a future one
+		// too rather than flipping the assertion when it lands.
 		await expect( cell ).toContainText(
-			/shipment in pieces|parçalı gönderi|gönderi parçalı/i
+			/multiple shipments|birden fazla gönderi/i
 		);
 		await expect( cell.locator( 'img.courier-logo' ) ).toHaveCount( 0 );
 		// The info-outline pointer is still rendered alongside the
-		// "in pieces" text so the customer-facing tooltip continues
+		// "multiple shipments" text so the customer-facing tooltip continues
 		// to work — pin that wire too.
 		await expect( cell.locator( '.shipment-info-icon' ) ).toBeAttached();
 	} );

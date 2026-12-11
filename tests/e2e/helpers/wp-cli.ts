@@ -82,14 +82,19 @@ let cachedEnv: Record< string, string > | null = null;
 function wpEnv(): Record< string, string > {
 	if ( cachedEnv ) return cachedEnv;
 	const sshEntry = findSshEntry( WP_PUBLIC_ROOT );
-	if ( ! sshEntry ) {
-		throw new Error(
-			`Could not find LocalWP ssh-entry script for ${ WP_PUBLIC_ROOT }. ` +
-				'Set HEZARFEN_E2E_WP_ROOT to the WordPress public root, ' +
-				'or run the tests inside a LocalWP site.'
-		);
+	if ( sshEntry ) {
+		cachedEnv = envFromSshEntry( sshEntry );
+		return cachedEnv;
 	}
-	cachedEnv = envFromSshEntry( sshEntry );
+
+	// Not a LocalWP site. Any checkout that sits inside a WordPress
+	// install a system-wide wp-cli can reach — a plain nginx/PHP-FPM
+	// vhost, for instance — works just as well, so fall back to the
+	// ambient environment instead of refusing to run.
+	cachedEnv = {
+		PATH: process.env.PATH || '',
+		HOME: process.env.HOME || homedir(),
+	};
 	return cachedEnv;
 }
 
@@ -142,7 +147,65 @@ function wpViaLocalWp( args: string[], opts: WpCliOptions ): string {
 	}
 }
 
+/**
+ * Name of wp-env's long-running `cli` container, or null when it cannot be
+ * pinned down to exactly one (no docker on PATH, or several wp-env stacks
+ * running side by side on a dev machine). Resolved once per worker.
+ */
+let cachedCliContainer: string | null | undefined;
+function wpEnvCliContainer(): string | null {
+	if ( cachedCliContainer !== undefined ) return cachedCliContainer;
+	cachedCliContainer = null;
+	try {
+		const names = execFileSync(
+			'docker',
+			[
+				'ps',
+				'--filter',
+				'label=com.docker.compose.service=cli',
+				'--format',
+				'{{.Names}}',
+			],
+			{ encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] }
+		)
+			.split( '\n' )
+			.map( ( name ) => name.trim() )
+			.filter( Boolean );
+		if ( names.length === 1 ) {
+			cachedCliContainer = names[ 0 ];
+		}
+	} catch {
+		// Fall through to `wp-env run`.
+	}
+	return cachedCliContainer;
+}
+
 function wpViaWpEnv( args: string[], opts: WpCliOptions ): string {
+	// `wp-env run cli` is a `docker compose exec` into the same container,
+	// but it boots Node and re-reads the wp-env config on every call — a
+	// couple of seconds each, and the suite makes hundreds of calls. Exec
+	// into the container directly, as the same user and from the same
+	// directory wp-env would use.
+	const container = wpEnvCliContainer();
+	if ( container ) {
+		return runWpCli(
+			'docker',
+			[
+				'exec',
+				...( opts.stdin ? [ '-i' ] : [] ),
+				'--user',
+				`${ process.getuid?.() ?? 1000 }:${ process.getgid?.() ?? 1000 }`,
+				'-w',
+				'/var/www/html',
+				container,
+				'wp',
+				...args,
+			],
+			args,
+			opts
+		);
+	}
+
 	// Resolve node_modules/.bin/wp-env directly so we don't go through
 	// npm/npx wrappers that prepend "> pkg@x.y.z scriptname" banners
 	// to stdout.
@@ -155,18 +218,28 @@ function wpViaWpEnv( args: string[], opts: WpCliOptions ): string {
 		'.bin',
 		'wp-env'
 	);
+	return runWpCli(
+		wpEnvBin,
+		[ 'run', 'cli', '--', 'wp', ...args ],
+		args,
+		opts
+	);
+}
+
+function runWpCli(
+	bin: string,
+	argv: string[],
+	args: string[],
+	opts: WpCliOptions
+): string {
 	try {
-		const out = execFileSync(
-			wpEnvBin,
-			[ 'run', 'cli', '--', 'wp', ...args ],
-			{
-				encoding: 'utf8',
-				input: opts.stdin,
-				stdio: opts.stdin
-					? [ 'pipe', 'pipe', 'pipe' ]
-					: [ 'ignore', 'pipe', 'pipe' ],
-			}
-		);
+		const out = execFileSync( bin, argv, {
+			encoding: 'utf8',
+			input: opts.stdin,
+			stdio: opts.stdin
+				? [ 'pipe', 'pipe', 'pipe' ]
+				: [ 'ignore', 'pipe', 'pipe' ],
+		} );
 		return stripWpEnvNoise( out ).trim();
 	} catch ( e: any ) {
 		if ( opts.allowFailure ) {
@@ -205,4 +278,27 @@ export function wpJson< T = unknown >(
 	const out = wp( [ ...args, '--format=json' ], opts );
 	if ( ! out ) return null as unknown as T;
 	return JSON.parse( out ) as T;
+}
+
+/**
+ * `wp eval` with a JSON payload exposed to the PHP as `$data`. The payload
+ * travels base64-encoded, so no value needs escaping for argv or PHP string
+ * literals. Lets a helper do in one wp-cli process what would otherwise take
+ * one process per item.
+ */
+export function wpEvalWithData(
+	php: string,
+	data: unknown,
+	opts: WpCliOptions = {}
+): string {
+	const encoded = Buffer.from( JSON.stringify( data ), 'utf8' ).toString(
+		'base64'
+	);
+	return wp(
+		[
+			'eval',
+			`$data = json_decode( base64_decode( '${ encoded }' ), true );\n${ php }`,
+		],
+		opts
+	);
 }
