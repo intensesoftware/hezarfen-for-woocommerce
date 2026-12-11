@@ -661,7 +661,7 @@ class Settings {
 			wp_localize_script(
 				'hezarfen_mst_settings_js',
 				'hezarfen_mst_backend',
-				$object_props,
+				$object_props
 			);
 		}
 	}
